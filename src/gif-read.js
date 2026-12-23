@@ -2,7 +2,8 @@
 
 (function(){
   const MAX_FILE_BYTES=25*1024*1024;
-  const MAX_FRAMES=150;
+  const MAX_UPLOAD_FRAMES=150;
+  const MAX_BUNDLED_FRAMES=200;
   const MAX_DIMENSION=4096;
   const MAX_SOURCE_PIXELS=4*1024*1024;
   const MAX_OUTPUT_PIXELS=12000000;
@@ -83,7 +84,8 @@
     return output;
   }
 
-  function parse(bytes){
+  function parse(bytes,bundled){
+    const maxFrames=bundled?MAX_BUNDLED_FRAMES:MAX_UPLOAD_FRAMES;
     const state={pos:0};
     const byte=()=>{
       if(state.pos>=bytes.length)invalid();
@@ -112,7 +114,8 @@
           const flags=byte(),rawDelay=word(),transparent=byte();
           if(byte()!==0)invalid();
           control={
-            delay:Math.max(20,rawDelay*10||100),
+            // 小程序的短动图标记为 1 厘秒，按预览的节奏播放，避免快速闪动。
+            delay:bundled&&rawDelay===1?100:Math.max(20,rawDelay*10||100),
             disposal:(flags>>2)&7,
             transparent:flags&1?transparent:-1
           };
@@ -128,7 +131,7 @@
       if(!palette)invalid();
       const minCodeSize=byte(),data=readSubBlocks(bytes,state,true);
       frames.push({left,top,width:frameWidth,height:frameHeight,interlaced:!!(flags&64),palette,minCodeSize,data,...control});
-      if(frames.length>MAX_FRAMES)invalid('动图太长，请选择 150 帧以内的 GIF');
+      if(frames.length>maxFrames)invalid('动图太长，请选择 '+maxFrames+' 帧以内的 GIF');
       control={delay:100,disposal:0,transparent:-1};
     }
     if(!frames.length)invalid();
@@ -178,12 +181,12 @@
     const result=document.createElement('canvas');result.width=width;result.height=height;return result;
   }
 
-  async function readGifFallback(file){
+  async function readGifFallback(file,{bundled=false}={}){
     if(!file||typeof file.arrayBuffer!=='function')invalid();
     if(file.size>MAX_FILE_BYTES)invalid('请选择 25 MB 以内的图片');
     const buffer=await file.arrayBuffer();
     if(buffer.byteLength>MAX_FILE_BYTES)invalid('请选择 25 MB 以内的图片');
-    const parsed=parse(new Uint8Array(buffer));
+    const parsed=parse(new Uint8Array(buffer),bundled);
     const {width,height,frames:sourceFrames}=parsed;
     const scale=Math.min(1,420/Math.max(width,height),Math.sqrt(MAX_OUTPUT_PIXELS/sourceFrames.length/(width*height)));
     const outputWidth=Math.max(1,Math.round(width*scale)),outputHeight=Math.max(1,Math.round(height*scale));

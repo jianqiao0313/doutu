@@ -129,7 +129,7 @@ async function choose(item){
     if(item.animated){
       const response=await fetch(item.src);
       if(!response.ok)throw Error('GIF');
-      decoded=await readGifFallback(await response.blob());
+      decoded=await readGifFallback(await response.blob(),{bundled:true});
     }else{
       const img=new Image();img.src=item.src;
       await img.decode();

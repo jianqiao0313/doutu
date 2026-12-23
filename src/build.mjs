@@ -7,7 +7,7 @@ import { createLibrary } from './gallery.mjs';
 process.chdir(fileURLToPath(new URL('.',import.meta.url)));
 const read = name => readFileSync(name,'utf8');
 const catalog=JSON.parse(read('catalog.json'));
-assert.equal(catalog.length,480);
+assert.equal(catalog.length,500);
 assert.equal(new Set(catalog.map(t=>t.key)).size,catalog.length);
 const hashes=new Set();
 for(const t of catalog){
