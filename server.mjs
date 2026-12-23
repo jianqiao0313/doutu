@@ -46,12 +46,14 @@ async function body(request, limit = 1024) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-function sameOrigin(request) {
+function allowedOrigin(request, publicOrigins) {
   const origin = request.headers.origin;
   if (!origin) return true;
   try {
     const parsed = new URL(origin);
-    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.host === request.headers.host;
+    // A reverse proxy may replace Host. Only accept additional origins configured by the operator.
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      parsed.origin === origin && (parsed.host === request.headers.host || publicOrigins.has(origin));
   } catch {
     return false;
   }
@@ -100,6 +102,8 @@ async function atomicWrite(file, value, sequence) {
 }
 
 export async function createDoutuServer(options = {}) {
+  const publicOrigins = new Set((options.allowedOrigins ?? process.env.DOUTU_ALLOWED_ORIGINS ?? '')
+    .split(',').map(value => value.trim()).filter(Boolean));
   const webDir = resolve(options.webDir ?? process.env.WEB_DIR ?? join(HERE, 'web'));
   const dataDir = resolve(options.dataDir ?? process.env.DATA_DIR ?? '/data');
   const catalogPath = resolve(options.catalogPath ?? process.env.CATALOG_PATH ?? join(HERE, 'src/catalog.json'));
@@ -161,7 +165,7 @@ export async function createDoutuServer(options = {}) {
       if (request.method === 'GET') return storageWritable ? json(response, 200, counts) :
         json(response, 503, { error: 'count storage unavailable' });
       if (request.method !== 'POST') return reply(response, 405, '', { Allow: 'GET, POST' });
-      if (!sameOrigin(request)) return json(response, 403, { error: 'cross-origin writes are forbidden' });
+      if (!allowedOrigin(request, publicOrigins)) return json(response, 403, { error: 'cross-origin writes are forbidden' });
       if ((request.headers['content-type'] ?? '').split(';', 1)[0].trim().toLowerCase() !== 'application/json') {
         return json(response, 415, { error: 'application/json required' });
       }

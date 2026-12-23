@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { startDoutuServer } from '../server.mjs';
 
-async function fixture() {
+async function fixture(options = {}) {
   const root = await mkdtemp(join(tmpdir(), 'doutu-server-'));
   const web = join(root, 'web');
   const data = join(root, 'data');
@@ -15,10 +15,39 @@ async function fixture() {
   await writeFile(join(web, 'assets', 'ok.webp'), 'RIFF');
   const catalogPath = join(root, 'catalog.json');
   await writeFile(catalogPath, JSON.stringify(Array.from({ length: 480 }, (_, id) => ({ id }))));
-  const server = await startDoutuServer({ port: 0, host: '127.0.0.1', webDir: web, dataDir: data, catalogPath });
+  const server = await startDoutuServer({
+    port: 0, host: '127.0.0.1', webDir: web, dataDir: data, catalogPath, ...options,
+  });
   const base = `http://127.0.0.1:${server.address().port}`;
   return { root, web, data, catalogPath, server, base };
 }
+
+test('counts API accepts only its own origin and explicitly allowed public origins', async () => {
+  const app = await fixture({ allowedOrigins: 'https://one.example:4433,https://two.example' });
+  try {
+    const post = origin => fetch(`${app.base}/api/counts`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin },
+      body: '{"id":7}',
+    });
+
+    assert.equal((await post('https://one.example:4433')).status, 200);
+    assert.equal((await post('https://two.example')).status, 200);
+    assert.equal((await post(app.base)).status, 200);
+
+    for (const origin of [
+      'https://evil.example',
+      'https://one.example',
+      'http://one.example:4433',
+      'null',
+    ]) {
+      assert.equal((await post(origin)).status, 403, origin);
+    }
+    assert.deepEqual(await (await fetch(`${app.base}/api/counts`)).json(), { 7: 3 });
+  } finally {
+    await close(app);
+  }
+});
 
 async function close(value) {
   if (!value) return;

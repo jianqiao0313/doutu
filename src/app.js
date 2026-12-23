@@ -96,13 +96,9 @@ function gallery(){
     btn.innerHTML='<span class="thumb '+(item.cat>1?'color':'')+'"><canvas width="320" height="320"></canvas>'+
       (isMotion(item)?'<span class="badge">GIF</span>':'')+'<span class="mark">'+icon('check',17)+'</span></span><span class="card-label"><span class="name"></span></span>';
     btn.querySelector('.name').textContent=item.name;
-    const count=ranking.count(item.id);
-    if(count){
-      const label=document.createElement('small');
-      label.textContent=count+' 次';
-      label.title='已生成 '+count+' 次';
-      btn.querySelector('.card-label').append(label);
-    }
+    const label=document.createElement('small');
+    label.textContent='生成 '+ranking.count(item.id)+' 次';
+    btn.querySelector('.card-label').append(label);
     const canvas=btn.querySelector('canvas');
     if(item.src){
       const img=new Image();img.loading='lazy';img.decoding='async';img.alt='';

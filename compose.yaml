@@ -4,6 +4,8 @@ services:
     image: ${DOUTU_IMAGE:-doutu:local}
     build: .
     container_name: doutu-web
+    environment:
+      DOUTU_ALLOWED_ORIGINS: "${DOUTU_ALLOWED_ORIGINS:-}"
     restart: unless-stopped
     read_only: true
     cap_drop: ["ALL"]
