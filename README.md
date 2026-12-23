@@ -16,7 +16,19 @@ docker compose up -d --build --wait
 
 ## 使用发布镜像
 
-在 `.env` 中将 `DOUTU_IMAGE` 设为已发布的完整镜像名和标签，或使用镜像摘要锁定版本。镜像内置页面、模板和 Nginx 配置，部署时仅需 Compose 文件与环境配置。
+[Docker Hub 上的斗图工坊](https://hub.docker.com/r/jianqiao0313/doutu) 提供 `linux/amd64` 镜像，内置页面、模板和 Nginx 配置。可在不克隆仓库的情况下直接试用。
+
+```sh
+docker run --rm -p 127.0.0.1:8003:8080 jianqiao0313/doutu:0fadc92
+```
+
+用 Compose 部署时，在 `compose.yaml` 同目录的 `.env` 中设置镜像。以下示例锁定 [0fadc92](https://github.com/jianqiao0313/doutu/commit/0fadc92c0b2bcc0c4449037b88c0629161f88e8b) 对应的镜像摘要。如需跟随最新发布，可改用 `jianqiao0313/doutu:latest` 并在更新时重新拉取。
+
+```dotenv
+DOUTU_IMAGE=jianqiao0313/doutu@sha256:c0d145f28b5cd19d7203f26521a8ffbfc19977aa2f4b7543da7eb37d17a043c2
+```
+
+然后启动并检查服务。
 
 ```sh
 docker compose pull web
