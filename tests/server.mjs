@@ -55,6 +55,19 @@ async function close(value) {
   await rm(value.root, { recursive: true, force: true });
 }
 
+async function builtFixture() {
+  const root = await mkdtemp(join(tmpdir(), 'doutu-built-server-'));
+  const server = await startDoutuServer({ port: 0, host: '127.0.0.1', dataDir: join(root, 'data') });
+  return { root, server, base: `http://127.0.0.1:${server.address().port}` };
+}
+
+function renderedCards(html) {
+  const grid = html.match(/<div id="grid">([\s\S]*?)<\/div>/)?.[1];
+  assert(grid, 'server-rendered grid is missing');
+  return [...grid.matchAll(/<button class="card" data-id="(\d+)"[\s\S]*?<\/button>/g)]
+    .map(match => ({ id: Number(match[1]), html: match[0] }));
+}
+
 test('counts API validates input, rejects cross-origin/custom counts, and persists concurrent updates', async () => {
   let app = await fixture();
   const { root, web, data, catalogPath } = app;
@@ -117,6 +130,48 @@ test('static server exposes only the built site with nginx-equivalent headers an
     assert.equal(response.status, 405);
     assert.equal(response.headers.get('allow'), 'GET, HEAD');
     assert.equal((await fetch(`${app.base}/api/counts`, { method: 'HEAD' })).status, 405);
+  } finally {
+    await close(app);
+  }
+});
+
+test('built site server-renders the ranked first page with live counts', async () => {
+  const app = await builtFixture();
+  try {
+    for (const pathname of ['/', '/index.html']) {
+      const response = await fetch(app.base + pathname);
+      const html = await response.text();
+      const cards = renderedCards(html);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('cache-control'), 'no-store');
+      assert.equal(cards.length, 18);
+      assert.equal(cards[0].id, 0);
+      assert.ok(cards.some(card => /<img\b[^>]*src="(?:\/)?assets\/[^"]+"/.test(card.html)));
+    }
+
+    let response = await fetch(`${app.base}/api/counts`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"id":499}',
+    });
+    assert.equal(response.status, 200);
+    response = await fetch(`${app.base}/`);
+    let html = await response.text();
+    let cards = renderedCards(html);
+    assert.equal(cards[0].id, 499);
+    assert.match(cards[0].html, /生成 1 次/);
+
+    response = await fetch(`${app.base}/api/counts`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"id":0}',
+    });
+    assert.equal(response.status, 200);
+    response = await fetch(`${app.base}/`);
+    html = await response.text();
+    cards = renderedCards(html);
+    assert.deepEqual(cards.slice(0, 2).map(card => card.id), [0, 499]);
+
+    const head = await fetch(`${app.base}/`, { method: 'HEAD' });
+    assert.equal(head.status, 200);
+    assert.equal(head.headers.get('content-length'), String(Buffer.byteLength(html)));
+    assert.equal(await head.text(), '');
   } finally {
     await close(app);
   }

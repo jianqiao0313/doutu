@@ -3,6 +3,8 @@ import { mkdir, open, readFile, realpath, rename, rm, stat } from 'node:fs/promi
 import { createServer as createHttpServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import './src/motion.js';
+import { createLibrary } from './src/gallery.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const SECURITY_HEADERS = {
@@ -109,14 +111,25 @@ export async function createDoutuServer(options = {}) {
   const catalogPath = resolve(options.catalogPath ?? process.env.CATALOG_PATH ?? join(HERE, 'src/catalog.json'));
   const catalog = JSON.parse(await readFile(catalogPath, 'utf8'));
   if (!Array.isArray(catalog)) throw new Error('catalog must be an array');
-  // 16 张内置图和 4 个绘制动画排在素材目录前。
-  const validIds = new Set(Array.from({ length: catalog.length + 20 }, (_, id) => id));
+  const {templates, order, pageSize, cardHTML} = createLibrary(catalog.map(item => ({
+    ...item, src: 'assets/' + item.file, animated: item.file?.endsWith('.gif'),
+  })), globalThis.motionTemplates);
+  const validIds = new Set(order);
   const countsFile = join(dataDir, 'counts.json');
   const stored = await readCounts(countsFile, validIds);
   let counts = stored.counts;
   const storageWritable = stored.writable;
   let sequence = 0;
   let writes = Promise.resolve();
+  let indexTemplate;
+  let renderedIndex;
+
+  function renderIndex(html) {
+    const first = order.slice().sort((a,b) => (counts[b] ?? 0) - (counts[a] ?? 0)).slice(0,pageSize);
+    const cards = first.map(id => cardHTML(templates[id], counts[id] ?? 0, id === 0)).join('');
+    return Buffer.from(html.replace('/*COUNTS*/null', () => JSON.stringify(counts))
+      .replace('<!--FIRST_PAGE-->', () => cards));
+  }
 
   async function serveStatic(request, response, pathname) {
     let relative;
@@ -126,7 +139,7 @@ export async function createDoutuServer(options = {}) {
       cache = 'no-cache';
     } else if (pathname === '/templates.png') {
       relative = 'templates.png';
-      cache = 'no-cache';
+      cache = 'public, max-age=86400';
     } else if (/^\/assets\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(pathname)) {
       relative = pathname.slice(1);
       cache = 'public, max-age=86400';
@@ -139,6 +152,17 @@ export async function createDoutuServer(options = {}) {
       if (!file.startsWith(root + sep)) return reply(response, 404);
       const info = await stat(file);
       if (!info.isFile()) return reply(response, 404);
+      if (relative === 'index.html') {
+        indexTemplate ??= await readFile(file, 'utf8');
+        if (indexTemplate.includes('<!--FIRST_PAGE-->')) {
+          renderedIndex ??= renderIndex(indexTemplate);
+          return reply(response, 200, request.method === 'HEAD' ? '' : renderedIndex, {
+            'Content-Type': TYPES.get('.html'),
+            'Content-Length': renderedIndex.length,
+            'Cache-Control': 'no-store',
+          });
+        }
+      }
       const headers = {
         'Cache-Control': cache,
         'Content-Length': String(info.size),
@@ -184,6 +208,7 @@ export async function createDoutuServer(options = {}) {
         const next = { ...counts, [input.id]: (counts[input.id] ?? 0) + 1 };
         await atomicWrite(countsFile, next, ++sequence);
         counts = next;
+        renderedIndex = undefined;
         return counts[input.id];
       });
       writes = operation.catch(() => {});

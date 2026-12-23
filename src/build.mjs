@@ -2,6 +2,8 @@ import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
+import './motion.js';
+import { createLibrary } from './gallery.mjs';
 process.chdir(fileURLToPath(new URL('.',import.meta.url)));
 const read = name => readFileSync(name,'utf8');
 const catalog=JSON.parse(read('catalog.json'));
@@ -20,6 +22,8 @@ for(const t of catalog){
 }
 assert.equal(hashes.size,catalog.length);
 const dir='../web';
+const sheetVersion=createHash('sha256').update(readFileSync('templates.png')).digest('hex').slice(0,16);
+const {icon,filters,templates}=createLibrary(catalog,globalThis.motionTemplates);
 mkdirSync(dir+'/assets',{recursive:true});
 function image(path,inline){
   if(!inline){
@@ -29,10 +33,15 @@ function image(path,inline){
   return 'data:image/'+path.split('.').pop()+';base64,'+readFileSync(path).toString('base64');
 }
 for(const inline of [true,false]){
+  const sheet=image('templates.png',inline)+(inline?'':'?v='+sheetVersion);
   const items=catalog.map(({source,file,...t})=>({...t,animated:file.endsWith('.gif'),src:image('assets/'+file,inline)}));
   const code=['gif.js','gif-read.js','motion.js','ranking.js','app.js'].map(read).join('\n;\n');
   const page=read('page.html.in').replace('/*STYLES*/',()=>read('style.css'))
-    .replace('/*CODE*/',()=> 'const catalog='+JSON.stringify(items).replaceAll('<','\\u003c')+';\n'+code)
-    .replace('TEMPLATE_DATA',()=>image('templates.png',inline));
+    .replace(/<i data-i="(\w+)"><\/i>/g,(_,key)=>'<i>'+icon(key)+'</i>')
+    .replace('<!--FILTERS-->',()=>filters)
+    .replace('<!--TOTAL-->',templates.length+' 个')
+    .replace('<!--PRELOAD-->',inline?'':'<link rel="preload" href="'+sheet+'" as="image">')
+    .replace('/*CODE*/',()=> 'const initialCounts=/*COUNTS*/null;\nconst catalog='+JSON.stringify(items).replaceAll('<','\\u003c')+';\n'+createLibrary.toString()+'\n'+code)
+    .replace('TEMPLATE_DATA',()=>sheet);
   writeFileSync(inline?'../斗图工坊.html':dir+'/index.html',page);
 }

@@ -1,12 +1,17 @@
 'use strict';
 
 // 模板编号永久不变。同次数时，稳定排序保留原始推荐顺序。
-function createRanking(original, onChange) {
+function createRanking(original, onChange, initialCounts = null) {
   const counts = Array(original.length).fill(0);
   const storageKey = 'doutu-counts-v1';
   const endpoint = '/api/counts';
   let local = location.protocol === 'file:';
   let pageOrder;
+  const sortByCount = () => original.slice().sort((a,b) => counts[b] - counts[a]);
+  if (initialCounts !== null) {
+    merge(initialCounts);
+    pageOrder = sortByCount();
+  }
 
   function merge(values) {
     let changed = false;
@@ -38,7 +43,7 @@ function createRanking(original, onChange) {
     finally {
       // 只在页面首次加载时排序。后续同步和生成仅更新卡片数字。
       if (!pageOrder) {
-        pageOrder = original.slice().sort((a,b) => counts[b] - counts[a]);
+        pageOrder = sortByCount();
         onChange(true);
       }
     }

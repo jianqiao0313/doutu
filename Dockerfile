@@ -10,7 +10,7 @@ LABEL org.opencontainers.image.source="https://github.com/jianqiao0313/doutu" \
       org.opencontainers.image.title="斗图工坊"
 WORKDIR /app
 COPY --from=build /app/web/ web/
-COPY --from=build /app/src/catalog.json src/catalog.json
+COPY --from=build /app/src/catalog.json /app/src/gallery.mjs /app/src/motion.js src/
 COPY --from=build /app/server.mjs .
 COPY 素材来源.md /usr/share/doc/doutu/sources.md
 RUN mkdir /data && chown node:node /data

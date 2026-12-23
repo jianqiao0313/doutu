@@ -1,5 +1,7 @@
 :root{--ink:#1c1c1b;--yellow:#ffda42;--line:#deddd7;--paper:#f8f7f2;--shadow:3px 3px 0 var(--ink);color:var(--ink);background:var(--paper);font:15px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
 *{box-sizing:border-box}
+html{scrollbar-gutter:stable}
+#captions{min-height:50px}
 body,h1,h2,h3,p{margin:0}
 button,input,select,textarea{font:inherit;color:inherit}
 button{background:none;border:none;padding:0;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}

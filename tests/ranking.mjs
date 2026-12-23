@@ -6,10 +6,17 @@ const source=readFileSync(new URL('../src/ranking.js',import.meta.url),'utf8');
 const original=Object.freeze([2,0,3,1]);
 const data=new Map();
 const storage={getItem:key=>data.get(key),setItem:(key,value)=>data.set(key,value)};
-function setup(protocol,fetch,localStorage=storage){
+function setup(protocol,fetch,localStorage=storage,initialCounts=null){
   const make=runInNewContext(source+'\ncreateRanking',{location:{protocol},localStorage,fetch,AbortSignal});
-  return make(original,()=>{});
+  return make(original,()=>{},initialCounts);
 }
+
+const ssr=setup('https:',async()=>({ok:true,json:async()=>({0:9,1:3})}),storage,{1:3});
+assert.deepEqual(ssr.sorted(),[1,2,0,3]);
+assert.equal(ssr.count(1),3);
+await ssr.refresh();
+assert.equal(ssr.count(0),9);
+assert.deepEqual(ssr.sorted(),[1,2,0,3]);
 
 const offline=setup('file:');
 await offline.refresh();

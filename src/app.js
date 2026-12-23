@@ -1,45 +1,11 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const icons = {
-  upload:'M12 16V3m-5 5 5-5 5 5M4 14v5q0 2 2 2h12q2 0 2-2v-5',
-  folder:'M3 7V5q0-2 2-2h5l3 4h6q2 0 2 2v10q0 2-2 2H5q-2 0-2-2ZM3 10h18',
-  search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0ZM16 16l5 5',
-  reset:'M3 4v6h6M3 10a9 9 0 1 1 1.6 8',
-  heart:'M20.6 5.3c-2.5-2.5-6.2-2-8.6.8C9.6 3.3 5.9 2.8 3.4 5.3c-2.1 2.1-2 5.8.2 8L12 21l8.4-7.7c2.2-2.2 2.3-5.9.2-8Z',
-  zoom:'M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5',
-  plus:'M4 12h16M12 4v16',close:'M5 5l14 14M19 5 5 19',check:'m5 12 5 5 9-10',
-  format:'M3 7h10m4 0h4M3 17h4m4 0h10M13 4v6m-6 4v6',
-  shuffle:'M3 6h2q3 0 5 3m4 6q2 3 5 3h2m-3-3 3 3-3 3M3 18h2c6 0 8-12 14-12h2m-3-3 3 3-3 3',
-  copy:'M9 8h10q2 0 2 2v9q0 2-2 2H9q-2 0-2-2v-9q0-2 2-2ZM3 16V5q0-2 2-2h11',
-  download:'M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4',
-  play:'M6 4v16l14-8Z',pause:'M8 5v14m8-14v14',back:'m15 5-7 7 7 7'
-};
-const icon=(key,size=18)=>'<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icons[key]+'"/></svg>';
-document.querySelectorAll('[data-i]').forEach(el=>el.innerHTML=icon(el.dataset.i));
-const cats=['全部','熊猫头','萌宠','卡通','动图','影视','经典','收藏'];
-const base=[
- ['熊猫头双手合十','拜托帮个忙'],['熊猫头愤怒打电话','喂？你再说一遍'],['熊猫头点赞','你可真是个天才'],['熊猫头接受采访','我一般不笑'],
- ['熊猫头疑惑','你认真的？'],['熊猫头偷笑','除非忍不住'],['熊猫头打工中','好的，收到'],['熊猫头大哭','我太难了'],
- ['震惊橘猫','还有这种事？'],['柴犬的眼神','我就静静地看着你'],['猫猫躺平','今天就到这吧'],['快乐小狗','好耶！'],
- ['喝咖啡的鸭','问题不大'],['暴躁兔兔','不干啦！'],['加班青蛙','明天再说'],['指指点点','说的就是你']
-].map(([name,line],id)=>({id,name,lines:[line],cat:id<8?1:id<12?2:3}));
-const templates=base.concat(motionTemplates.map((m,i)=>({...m,id:16+i,cat:4,delays:Array(20).fill(100)})));
-for(const item of catalog){
-  templates.push({...item,id:templates.length,cat:cats.indexOf(item.category),
-    lines:item.layout?.map(row=>row[0])||[item.caption]});
-}
-const featured=[0,200,201,16,202,203,204,21,205,206,207,22,208,209,210,211,1,23];
-// 收藏使用原始编号，调整展示顺序时只移动编号。
-const byRelease=templates.slice(200).concat(templates.slice(0,200));
-const order=featured.concat(byRelease.map(t=>t.id).filter(id=>!featured.includes(id)));
+const {templates,order,cats,icon,pageSize,isMotion,cardHTML}=createLibrary(catalog,motionTemplates);
 const ranking=createRanking(order,initial=>{
-  if(!current)return;
   if(initial)gallery();
   else updateCounts();
-});
+},initialCounts);
 let page=0,request=0;
-const pageSize=18;
-const isMotion=item=>!!(item.draw||item.animated);
 const searchText=templates.map(t=>[t.name,t.keywords,t.caption,cats[t.cat],...t.lines,
   isMotion(t)?'动图 gif':''].join(' ').toLowerCase());
 function changePage(index){
@@ -77,13 +43,13 @@ function drawSource(ctx,item,index,w,h){
   }
   ctx.restore();
 }
-function gallery(){
-  $('filters').innerHTML=cats.map((label,i)=>'<button aria-pressed="'+(i===category)+'">'+(i===7?icon('heart',16):'')+label+'</button>').join('');
-  [...$('filters').children].forEach((el,i)=>el.onclick=()=>{category=i;page=0;gallery()});
+const sheetReady=$('sheet').decode();
+[...$('filters').children].forEach((el,i)=>el.onclick=()=>{category=i;page=0;gallery()});
+function gallery(hydrate=false){
+  [...$('filters').children].forEach((el,i)=>el.setAttribute('aria-pressed',i===category));
   const terms=$('search').value.trim().toLowerCase().split(/\s+/);
   const items=ranking.sorted().map(id=>templates[id]).filter(t=>(!category||t.cat===category||category===4&&isMotion(t)||category===7&&hearts.has(t.id))&&
     terms.every(term=>searchText[t.id].includes(term)));
-  $('grid').replaceChildren();
   $('noMatches').hidden=!!items.length;
   $('noMatches').textContent=category===7&&!hearts.size?'在编辑区点「收藏」，常用模板就会出现在这里。':'没有找到模板，试试其他关键词。';
   const pages=Math.ceil(items.length/pageSize);
@@ -94,17 +60,19 @@ function gallery(){
   $('nextPage').disabled=page>=pages-1;
   $('page').replaceChildren(...Array.from({length:pages},(_,i)=>new Option((i+1)+' / '+pages,i)));
   $('page').value=page;
-  for(const item of items.slice(page*pageSize,(page+1)*pageSize)){
-    const btn=document.createElement('button');
-    btn.className='card';btn.dataset.id=item.id;
-    btn.innerHTML='<span class="thumb '+(item.cat>1?'color':'')+'"><canvas width="320" height="320"></canvas>'+
-      (isMotion(item)?'<span class="badge">GIF</span>':'')+'<span class="mark">'+icon('check',17)+'</span></span><span class="card-label"><span class="name"></span><small></small></span>';
-    btn.querySelector('.name').textContent=item.name;
-    const canvas=btn.querySelector('canvas');
+  const visibleItems=items.slice(page*pageSize,(page+1)*pageSize);
+  const grid=$('grid');
+  if(!hydrate||grid.childElementCount!==visibleItems.length||
+    visibleItems.some((item,i)=>+grid.children[i].dataset.id!==item.id)){
+    grid.innerHTML=visibleItems.map(item=>cardHTML(item,ranking.count(item.id),item===current)).join('');
+  }
+  for(const btn of grid.children){
+    const item=templates[btn.dataset.id];
     if(item.src){
-      const img=new Image();img.loading='lazy';img.decoding='async';img.alt='';
-      img.onload=()=>{
+      const img=btn.querySelector('img');
+      function loaded(){
         if(item.artHeight){
+          const canvas=document.createElement('canvas');
           canvas.width=img.naturalWidth;canvas.height=item.artHeight;
           canvas.getContext('2d').drawImage(img,0,0);
           img.replaceWith(canvas);
@@ -112,20 +80,26 @@ function gallery(){
           const ratio=img.naturalWidth/img.naturalHeight;
           if(item.cat!==1&&ratio>.84&&ratio<1.45)img.className='fill';
         }
-      };
-      img.src=item.src;
-      canvas.replaceWith(img);
+      }
+      if(!img.hasAttribute('src'))img.src=item.src;
+      if(img.complete&&img.naturalWidth)loaded();
+      else img.onload=loaded;
     }else{
+      const canvas=btn.querySelector('canvas');
       const ctx=canvas.getContext('2d');
-      if(item.cat===1){ctx.translate(-31.5,0);drawSource(ctx,item,0,383,383)}
-      else drawSource(ctx,item,0,320,320);
-      if(item.draw)canvas.dataset.motion=item.id;
+      if(item.draw){
+        drawSource(ctx,item,0,320,320);
+        canvas.dataset.motion=item.id;
+      }else{
+        sheetReady.then(()=>{
+          if(!btn.isConnected)return;
+          if(item.cat===1){ctx.translate(-31.5,0);drawSource(ctx,item,0,383,383)}
+          else drawSource(ctx,item,0,320,320);
+        }).catch(()=>{});
+      }
     }
     btn.onclick=()=>choose(item);
-    $('grid').append(btn);
   }
-  updateCounts();
-  activeCard();
 }
 function updateCounts(){
   $('grid').querySelectorAll('.card').forEach(card=>{
@@ -144,8 +118,13 @@ $('search').oninput=()=>{page=0;gallery()};
 async function choose(item){
   if(busy)return;
   const token=++request;
-  if(!item.src||item===current)return openItem(item);
+  if(item.draw||item===current)return openItem(item);
   try{
+    if(!item.src){
+      await sheetReady;
+      if(token===request)openItem(item);
+      return;
+    }
     let decoded;
     if(item.animated){
       const response=await fetch(item.src);
@@ -191,6 +170,7 @@ function openItem(item,show=true,reset=false){
     delete current.frames;
   }
   current=item;frame=0;
+  $('editor').inert=false;
   if(reset)delete item.draft;
   if(item.draft)lines=item.draft;
   else lines=item.lines.map((text,i)=>{
@@ -381,7 +361,7 @@ preview.onpointermove=e=>{
 preview.onlostpointercapture=preview.onpointercancel=()=>{drag=null};
 preview.title='拖动文字调整位置';
 function taskLabel(label){
-  $('save').querySelector('span').textContent=label||(current.delays?'下载 GIF':'下载表情');
+  $('save').querySelector('span').textContent=label||(current?.delays?'下载 GIF':'下载表情');
   busy=!!label;
   ['save','copy','zoom','upload'].forEach(key=>$(key).disabled=busy);
 }
@@ -422,7 +402,10 @@ async function upload(file){
     const input=$('captions').querySelector('textarea');input.focus();input.select();
     if(source.delays)setPlaying(true);
   }catch(error){toast(error.message.match(/[\u4e00-\u9fa5]/)?error.message:'图片无法读取，请换一张试试')}
-  finally{taskLabel('')}
+  finally{
+    taskLabel('');
+    if(!current&&$('sheet').naturalWidth)openItem(templates[0],false);
+  }
 }
 $('upload').onclick=()=>$('file').click();
 $('file').onchange=e=>{upload(e.target.files[0]);e.target.value=''};
@@ -537,7 +520,9 @@ $('works').onclick=async()=>{
     $('content').append(div);
   }
 };
-void ranking.refresh();
+if(initialCounts===null)void ranking.refresh();
+else gallery(true);
 window.addEventListener('focus',ranking.refresh);
 setInterval(()=>{if(!document.hidden)void ranking.refresh()},60000);
-$('sheet').decode().then(()=>{openItem(templates[0],false);gallery();requestAnimationFrame(tick)}).catch(e=>{console.error(e);toast('模板加载失败，请重新打开文件')});
+requestAnimationFrame(tick);
+sheetReady.then(()=>{if(!current)openItem(templates[0],false)}).catch(e=>{console.error(e);toast('模板加载失败，请重新打开文件')});

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>斗图工坊 · 表情包制作</title>
+<!--PRELOAD-->
 <style>/*STYLES*/</style>
 </head>
 <body>
@@ -26,14 +27,14 @@
 <main class="wrap">
   <section id="library">
     <div class="bar">
-      <h2>表情模板<svg width="25" height="28" viewBox="0 0 25 28" aria-hidden="true"><path d="m4 13 3-10m3 13L20 7m-6 14 9-1" fill="none" stroke="#ff7339" stroke-width="3.6" stroke-linecap="round"/></svg><small id="total"></small></h2>
+      <h2>表情模板<svg width="25" height="28" viewBox="0 0 25 28" aria-hidden="true"><path d="m4 13 3-10m3 13L20 7m-6 14 9-1" fill="none" stroke="#ff7339" stroke-width="3.6" stroke-linecap="round"/></svg><small id="total"><!--TOTAL--></small></h2>
       <label id="searchbox"><i data-i="search"></i><input id="search" aria-label="搜索模板" type="search" placeholder="试搜「新增」" autocomplete="off"></label>
     </div>
-    <div class="categories" id="filters"></div>
-    <div id="grid"></div><div id="pager" hidden><button class="tool" id="prev">上一页</button><select id="page" aria-label="跳转页码"></select><button class="tool" id="nextPage">下一页</button></div>
+    <div class="categories" id="filters"><!--FILTERS--></div>
+    <div id="grid"><!--FIRST_PAGE--></div><div id="pager" hidden><button class="tool" id="prev">上一页</button><select id="page" aria-label="跳转页码"></select><button class="tool" id="nextPage">下一页</button></div>
     <p class="empty" id="noMatches" hidden></p>
   </section>
-  <section id="editor">
+  <section id="editor" inert>
     <div class="bar">
       <h2><button id="back" aria-label="返回模板" class="plain"><i data-i="back"></i></button>表情编辑</h2>
       <div class="actions"><button id="favorite" class="plain"><i data-i="heart"></i>收藏</button><span></span><button id="reset" class="plain"><i data-i="reset"></i>重置</button></div>
