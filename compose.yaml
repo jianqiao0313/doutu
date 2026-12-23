@@ -1,0 +1,15 @@
+name: doutu
+services:
+  web:
+    image: ${DOUTU_IMAGE:-doutu:local}
+    build: .
+    container_name: doutu-web
+    restart: unless-stopped
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    ports:
+      - "${DOUTU_BIND:-127.0.0.1}:${DOUTU_PORT:-8003}:8080"

@@ -1,0 +1,7 @@
+.DS_Store
+/web/
+/斗图工坊.html
+.env
+.env.*
+*.tar
+*.tar.gz

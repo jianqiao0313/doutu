@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>斗图工坊 · 表情包制作</title>
+<style>/*STYLES*/</style>
+</head>
+<body>
+<header>
+  <div class="wrap head">
+    <h1><svg width="46" height="44" viewBox="0 0 50 48" aria-hidden="true">
+      <g transform="rotate(-9 24 24)" stroke="#191918" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M7 32C-4 14 11 3 25 3c14 0 22 7 22 19S36 42 19 39L7 44l2-10Z" fill="#ffda42" stroke-width="3"/>
+        <path d="m11 16 7 3-7 1m16-1 7-3" fill="none" stroke-width="3"/>
+        <path d="M15 24q10 3 20-2c-1 14-15 16-20 2Z" stroke-width="2" fill="#191918"/>
+        <path d="M23 30q5-4 8 0-4 5-8 0" fill="#ff6f51" stroke="none"/>
+      </g></svg>斗图工坊</h1>
+    <nav>
+      <button id="works" class="plain"><i data-i="folder"></i>我的作品</button>
+      <button id="upload" class="button yellow"><i data-i="upload"></i>上传图片</button>
+      <input type="file" hidden id="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif">
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <section id="library">
+    <div class="bar">
+      <h2>表情模板<svg width="25" height="28" viewBox="0 0 25 28" aria-hidden="true"><path d="m4 13 3-10m3 13L20 7m-6 14 9-1" fill="none" stroke="#ff7339" stroke-width="3.6" stroke-linecap="round"/></svg><small id="total"></small></h2>
+      <label id="searchbox"><i data-i="search"></i><input id="search" aria-label="搜索模板" type="search" placeholder="试搜「新增」" autocomplete="off"></label>
+    </div>
+    <div class="categories" id="filters"></div>
+    <div id="grid"></div><div id="pager" hidden><button class="tool" id="prev">上一页</button><select id="page" aria-label="跳转页码"></select><button class="tool" id="nextPage">下一页</button></div>
+    <p class="empty" id="noMatches" hidden></p>
+  </section>
+  <section id="editor">
+    <div class="bar">
+      <h2><button id="back" aria-label="返回模板" class="plain"><i data-i="back"></i></button>表情编辑</h2>
+      <div class="actions"><button id="favorite" class="plain"><i data-i="heart"></i>收藏</button><span></span><button id="reset" class="plain"><i data-i="reset"></i>重置</button></div>
+    </div>
+    <div id="stage">
+      <div id="picture"><canvas id="preview" width="640" height="640" aria-label="表情预览，可拖动文字"></canvas></div>
+      <button id="zoom" class="tool" title="放大预览" aria-label="放大预览"><i data-i="zoom"></i></button>
+      <button id="play" class="tool" hidden aria-label="暂停播放"></button>
+    </div>
+    <div id="timeline" hidden><input type="range" aria-label="播放进度" id="scrub" min="0" value="0" step="1"><output id="time"></output></div>
+    <div class="bar capbar"><h3>表情文字</h3><button id="random" class="plain"><i data-i="shuffle"></i>换一句</button></div>
+    <div id="captions"></div>
+    <div class="formats">
+      <button id="add" class="plain"><i data-i="plus"></i>添加文字</button>
+      <div class="right">
+        <label id="ink" title="文字颜色"><input id="color" type="color" aria-label="文字颜色"></label>
+        <button class="tool" id="outline" aria-label="描边" title="文字描边">描边</button>
+        <button class="tool" id="format" aria-label="字体、大小与位置" title="字体、大小与位置"><i data-i="format"></i>样式</button>
+      </div>
+    </div>
+    <div id="styles" hidden>
+      <label>字体<select id="font"><option>黑体</option><option>宋体</option><option>楷体</option><option>圆体</option></select></label>
+      <label>字号<input type="range" min="14" max="84" id="size"><output id="value"></output></label>
+      <label>位置<select id="pos"><option>顶部</option><option>居中</option><option>底部</option><option disabled>自由</option></select></label>
+    </div>
+    <div class="exports">
+      <button class="button white" id="copy"><i data-i="copy"></i>复制图片</button>
+      <button class="button yellow" id="save"><i data-i="download"></i><span>下载表情</span></button>
+    </div>
+  </section>
+</main>
+<dialog id="dialog">
+  <div class="bar"><h2 id="dialogTitle"></h2><button id="close" class="plain" aria-label="关闭"><i data-i="close"></i></button></div>
+  <div id="content"></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<div id="drop" hidden>松开图片，开始制作</div>
+<img id="sheet" hidden alt="" src="TEMPLATE_DATA">
+<script>/*CODE*/</script>
+</body></html>
