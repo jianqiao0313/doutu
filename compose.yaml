@@ -13,3 +13,8 @@ services:
       - /tmp:size=16m,mode=1777
     ports:
       - "${DOUTU_BIND:-127.0.0.1}:${DOUTU_PORT:-8003}:8080"
+    volumes:
+      - counts:/data
+
+volumes:
+  counts:

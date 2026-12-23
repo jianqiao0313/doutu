@@ -2,16 +2,21 @@ FROM --platform=$BUILDPLATFORM node:24-alpine AS build
 WORKDIR /app
 COPY src/ src/
 COPY tests/ tests/
-RUN node tests/gif.mjs && node src/build.mjs
+COPY server.mjs .
+RUN node tests/gif.mjs && node tests/ranking.mjs && node src/build.mjs && node tests/server.mjs
 
-FROM nginx:stable-alpine
+FROM node:24-alpine
 LABEL org.opencontainers.image.source="https://github.com/jianqiao0313/doutu" \
       org.opencontainers.image.title="斗图工坊"
-COPY nginx.conf /etc/nginx/nginx.conf
-COPY --from=build /app/web/ /usr/share/nginx/html/
+WORKDIR /app
+COPY --from=build /app/web/ web/
+COPY --from=build /app/src/catalog.json src/catalog.json
+COPY --from=build /app/server.mjs .
 COPY 素材来源.md /usr/share/doc/doutu/sources.md
-USER 101:101
+RUN mkdir /data && chown node:node /data
+VOLUME ["/data"]
+USER node
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
   CMD wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1
-ENTRYPOINT ["nginx","-g","daemon off;"]
+CMD ["node", "server.mjs"]

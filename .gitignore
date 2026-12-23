@@ -5,3 +5,5 @@
 .env.*
 *.tar
 *.tar.gz
+
+/.data/

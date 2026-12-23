@@ -3,5 +3,5 @@
 !src/**
 !tests/
 !tests/**
-!nginx.conf
+!server.mjs
 !素材来源.md

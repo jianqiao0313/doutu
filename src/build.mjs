@@ -30,7 +30,7 @@ function image(path,inline){
 }
 for(const inline of [true,false]){
   const items=catalog.map(({source,file,...t})=>({...t,animated:file.endsWith('.gif'),src:image('assets/'+file,inline)}));
-  const code=['gif.js','gif-read.js','motion.js','app.js'].map(read).join('\n;\n');
+  const code=['gif.js','gif-read.js','motion.js','ranking.js','app.js'].map(read).join('\n;\n');
   const page=read('page.html.in').replace('/*STYLES*/',()=>read('style.css'))
     .replace('/*CODE*/',()=> 'const catalog='+JSON.stringify(items).replaceAll('<','\\u003c')+';\n'+code)
     .replace('TEMPLATE_DATA',()=>image('templates.png',inline));

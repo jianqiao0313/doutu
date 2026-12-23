@@ -16,16 +16,16 @@ docker compose up -d --build --wait
 
 ## 使用发布镜像
 
-[Docker Hub 上的斗图工坊](https://hub.docker.com/r/jianqiao0313/doutu) 提供 `linux/amd64` 镜像，内置页面、模板和 Nginx 配置。可在不克隆仓库的情况下直接试用。
+[Docker Hub 上的斗图工坊](https://hub.docker.com/r/jianqiao0313/doutu) 提供 `linux/amd64` 镜像，内置页面、模板和计数服务。可在不克隆仓库的情况下直接试用。
 
 ```sh
-docker run --rm -p 127.0.0.1:8003:8080 jianqiao0313/doutu:0fadc92
+docker run --rm -p 127.0.0.1:8003:8080 -v doutu_counts:/data jianqiao0313/doutu:latest
 ```
 
-用 Compose 部署时，在 `compose.yaml` 同目录的 `.env` 中设置镜像。以下示例锁定 [0fadc92](https://github.com/jianqiao0313/doutu/commit/0fadc92c0b2bcc0c4449037b88c0629161f88e8b) 对应的镜像摘要。如需跟随最新发布，可改用 `jianqiao0313/doutu:latest` 并在更新时重新拉取。
+用 Compose 部署时，在 `compose.yaml` 同目录的 `.env` 中设置镜像。如需固定版本，可把标签换成对应的镜像摘要。
 
 ```dotenv
-DOUTU_IMAGE=jianqiao0313/doutu@sha256:c0d145f28b5cd19d7203f26521a8ffbfc19977aa2f4b7543da7eb37d17a043c2
+DOUTU_IMAGE=jianqiao0313/doutu:latest
 ```
 
 然后启动并检查服务。
@@ -37,6 +37,16 @@ docker compose ps
 ```
 
 切换版本前请记录当前镜像摘要。回退时恢复原来的 `DOUTU_IMAGE` 值，再执行上述命令。
+
+## 按生成次数排序
+
+全部模板、分类、搜索和收藏都按累计生成次数从多到少排列，次数相同则沿用原有推荐顺序。先排序再分页。模板名称旁的数字表示已生成次数。
+
+- 网页版按站点汇总。下载新制作的 PNG 或 GIF、从预览窗口下载、成功写入剪贴板时各计一次。浏览器只能确认已发起下载，无法判断最终是否保存。
+- 单纯预览、手动长按或右键复制、从「我的作品」再次下载、上传自己的图片均不计入。新版启用前的历史生成次数无法补算。
+- 服务只接收模板编号，不接收用户图片、文字或身份信息。本机生成后更新排名，其他设备在刷新、窗口重新获得焦点或下一次每分钟同步时更新。
+- 单实例服务使用 Compose 命名卷 `counts`，数据保存在容器的 `/data/counts.json`。升级请保留卷，执行 `docker compose down -v` 会删除统计。计数接口面向可信局域网，能访问服务的客户端也能直接提交计数。
+- 离线 HTML 版在当前浏览器单独计数。站点计数服务暂时不可用时仍可导出图片，未记录的次数不会补传。
 
 ## 制作表情
 
@@ -52,10 +62,12 @@ docker compose ps
 
 ```sh
 node tests/gif.mjs
+node tests/ranking.mjs
 node src/build.mjs
+node tests/server.mjs
 ```
 
-构建后双击 `斗图工坊.html` 即可离线使用。静态站点输出到 `web/`。两者从同一份源码生成，均不提交到仓库。扩充模板时请将新记录追加到 `src/catalog.json` 末尾，保持已有收藏编号稳定，并同步更新构建数量检查和来源清单。
+构建后双击 `斗图工坊.html` 即可离线使用。在本机启动带计数的页面可运行 `DATA_DIR=./.data node server.mjs`，默认端口 8080。静态站点输出到 `web/`。两者从同一份源码生成，均不提交到仓库。扩充模板时请将新记录追加到 `src/catalog.json` 末尾，保持已有收藏编号稳定，并同步更新构建数量检查和来源清单。
 
 ## 素材来源
 

@@ -32,6 +32,7 @@ const featured=[0,200,201,16,202,203,204,21,205,206,207,22,208,209,210,211,1,23]
 // 收藏使用原始编号，调整展示顺序时只移动编号。
 const byRelease=templates.slice(200).concat(templates.slice(0,200));
 const order=featured.concat(byRelease.map(t=>t.id).filter(id=>!featured.includes(id)));
+const ranking=createRanking(order,()=>{if(current)gallery()});
 let page=0,request=0;
 const pageSize=18;
 const isMotion=item=>!!(item.draw||item.animated);
@@ -76,7 +77,7 @@ function gallery(){
   $('filters').innerHTML=cats.map((label,i)=>'<button aria-pressed="'+(i===category)+'">'+(i===7?icon('heart',16):'')+label+'</button>').join('');
   [...$('filters').children].forEach((el,i)=>el.onclick=()=>{category=i;page=0;gallery()});
   const terms=$('search').value.trim().toLowerCase().split(/\s+/);
-  const items=order.map(id=>templates[id]).filter(t=>(!category||t.cat===category||category===4&&isMotion(t)||category===7&&hearts.has(t.id))&&
+  const items=ranking.sorted().map(id=>templates[id]).filter(t=>(!category||t.cat===category||category===4&&isMotion(t)||category===7&&hearts.has(t.id))&&
     terms.every(term=>searchText[t.id].includes(term)));
   $('grid').replaceChildren();
   $('noMatches').hidden=!!items.length;
@@ -93,8 +94,15 @@ function gallery(){
     const btn=document.createElement('button');
     btn.className='card';btn.dataset.id=item.id;
     btn.innerHTML='<span class="thumb '+(item.cat>1?'color':'')+'"><canvas width="320" height="320"></canvas>'+
-      (isMotion(item)?'<span class="badge">GIF</span>':'')+'<span class="mark">'+icon('check',17)+'</span></span><span class="name"></span>';
+      (isMotion(item)?'<span class="badge">GIF</span>':'')+'<span class="mark">'+icon('check',17)+'</span></span><span class="card-label"><span class="name"></span></span>';
     btn.querySelector('.name').textContent=item.name;
+    const count=ranking.count(item.id);
+    if(count){
+      const label=document.createElement('small');
+      label.textContent=count+' 次';
+      label.title='已生成 '+count+' 次';
+      btn.querySelector('.card-label').append(label);
+    }
     const canvas=btn.querySelector('canvas');
     if(item.src){
       const img=new Image();img.loading='lazy';img.decoding='async';img.alt='';
@@ -461,8 +469,9 @@ async function historyStore(action,record){
     tx.onabort=tx.onerror=()=>resolve(false);
   }).catch(()=>false);
 }
-async function remember(blob,name){
-  const record={id:Date.now(),name,blob};
+async function remember(blob,item){
+  void ranking.record(item.id);
+  const record={id:Date.now(),name:item.name,blob};
   memory.unshift(record);memory=memory.slice(0,24);
   if(!await historyStore('put',record))return toast('当前浏览器仅在本次打开期间保留作品');
   const records=await historyStore('getAll');
@@ -470,8 +479,8 @@ async function remember(blob,name){
 }
 $('save').onclick=async()=>{
   try{
-    const name=current.name,blob=await exportBlob();
-    download(blob,name);toast('已生成 '+(blob.type==='image/gif'?'GIF 动图':'PNG 图片'));await remember(blob,name);
+    const item=current,blob=await exportBlob();
+    download(blob,item.name);toast('已生成 '+(blob.type==='image/gif'?'GIF 动图':'PNG 图片'));await remember(blob,item);
   }catch{toast('导出失败，请尝试较小的图片或较短的动图')}
 };
 const urls=[];
@@ -483,19 +492,22 @@ function openDialog(title,history=false){
 function picture(blob){
   const img=new Image();img.src=URL.createObjectURL(blob);urls.push(img.src);img.alt='生成的表情';return img;
 }
-function showResult(blob,title){
+function showResult(blob,title,item){
   openDialog(title);const button=document.createElement('button');
   button.textContent=blob.type==='image/gif'?'下载 GIF':'下载图片';button.className='yellow button';
-  button.onclick=()=>{download(blob,current.name);remember(blob,current.name)};
+  button.onclick=()=>{download(blob,item.name);remember(blob,item)};
   $('content').append(picture(blob),button);
 }
-$('zoom').onclick=async()=>{try{showResult(await exportBlob(),'预览表情')}catch{toast('无法生成预览')}};
+$('zoom').onclick=async()=>{
+  const item=current;
+  try{showResult(await exportBlob(),'预览表情',item)}catch{toast('无法生成预览')}
+};
 $('copy').onclick=async()=>{
-  const png=still(),name=current.name;
+  const item=current,png=still();
   try{
     await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
-    toast('已复制，可直接粘贴到聊天框');await remember(await png,name);
-  }catch{showResult(await png,'请右键或长按图片复制')}
+    toast('已复制，可直接粘贴到聊天框');await remember(await png,item);
+  }catch{showResult(await png,'请右键或长按图片复制',item)}
 };
 $('close').onclick=()=>$('dialog').close();
 $('dialog').onclose=()=>{urls.splice(0).forEach(url=>URL.revokeObjectURL(url));$('content').replaceChildren()};
@@ -520,4 +532,7 @@ $('works').onclick=async()=>{
     $('content').append(div);
   }
 };
+void ranking.refresh();
+window.addEventListener('focus',ranking.refresh);
+setInterval(()=>{if(!document.hidden)void ranking.refresh()},60000);
 $('sheet').decode().then(()=>{openItem(templates[0],false);gallery();requestAnimationFrame(tick)}).catch(e=>{console.error(e);toast('模板加载失败，请重新打开文件')});
