@@ -32,7 +32,11 @@ const featured=[0,200,201,16,202,203,204,21,205,206,207,22,208,209,210,211,1,23]
 // 收藏使用原始编号，调整展示顺序时只移动编号。
 const byRelease=templates.slice(200).concat(templates.slice(0,200));
 const order=featured.concat(byRelease.map(t=>t.id).filter(id=>!featured.includes(id)));
-const ranking=createRanking(order,()=>{if(current)gallery()});
+const ranking=createRanking(order,initial=>{
+  if(!current)return;
+  if(initial)gallery();
+  else updateCounts();
+});
 let page=0,request=0;
 const pageSize=18;
 const isMotion=item=>!!(item.draw||item.animated);
@@ -94,11 +98,8 @@ function gallery(){
     const btn=document.createElement('button');
     btn.className='card';btn.dataset.id=item.id;
     btn.innerHTML='<span class="thumb '+(item.cat>1?'color':'')+'"><canvas width="320" height="320"></canvas>'+
-      (isMotion(item)?'<span class="badge">GIF</span>':'')+'<span class="mark">'+icon('check',17)+'</span></span><span class="card-label"><span class="name"></span></span>';
+      (isMotion(item)?'<span class="badge">GIF</span>':'')+'<span class="mark">'+icon('check',17)+'</span></span><span class="card-label"><span class="name"></span><small></small></span>';
     btn.querySelector('.name').textContent=item.name;
-    const label=document.createElement('small');
-    label.textContent='生成 '+ranking.count(item.id)+' 次';
-    btn.querySelector('.card-label').append(label);
     const canvas=btn.querySelector('canvas');
     if(item.src){
       const img=new Image();img.loading='lazy';img.decoding='async';img.alt='';
@@ -123,7 +124,15 @@ function gallery(){
     btn.onclick=()=>choose(item);
     $('grid').append(btn);
   }
+  updateCounts();
   activeCard();
+}
+function updateCounts(){
+  $('grid').querySelectorAll('.card').forEach(card=>{
+    const label=card.querySelector('.card-label small');
+    const text='生成 '+ranking.count(+card.dataset.id)+' 次';
+    if(label.textContent!==text)label.textContent=text;
+  });
 }
 function activeCard(){
   document.querySelectorAll('.card').forEach(button=>{

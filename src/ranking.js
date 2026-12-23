@@ -6,6 +6,7 @@ function createRanking(original, onChange) {
   const storageKey = 'doutu-counts-v1';
   const endpoint = '/api/counts';
   let local = location.protocol === 'file:';
+  let pageOrder;
 
   function merge(values) {
     let changed = false;
@@ -17,7 +18,7 @@ function createRanking(original, onChange) {
         changed = true;
       }
     }
-    if (changed) onChange();
+    if (changed && pageOrder) onChange();
   }
 
   function readLocal() {
@@ -25,8 +26,8 @@ function createRanking(original, onChange) {
   }
 
   async function refresh() {
-    if (local) return readLocal();
     try {
+      if (local) return readLocal();
       const response = await fetch(endpoint, {cache:'no-store', signal:AbortSignal.timeout(2500)});
       if (response.status === 404 || response.status === 405) {
         local = true;
@@ -34,10 +35,19 @@ function createRanking(original, onChange) {
       }
       if (response.ok) merge(await response.json());
     } catch {} // 热度服务不可用时仍可浏览和制图。
+    finally {
+      // 只在页面首次加载时排序。后续同步和生成仅更新卡片数字。
+      if (!pageOrder) {
+        pageOrder = original.slice().sort((a,b) => counts[b] - counts[a]);
+        onChange(true);
+      }
+    }
   }
 
   async function record(id) {
     if (!Number.isInteger(id) || id < 0 || id >= counts.length) return;
+    // 首次请求较慢时，保留用户开始制图时看到的顺序。
+    pageOrder ??= original;
     if (local) {
       readLocal();
       counts[id]++;
@@ -59,6 +69,6 @@ function createRanking(original, onChange) {
   return {
     refresh, record,
     count: id => counts[id],
-    sorted: () => original.slice().sort((a,b) => counts[b] - counts[a])
+    sorted: () => pageOrder ?? original
   };
 }
